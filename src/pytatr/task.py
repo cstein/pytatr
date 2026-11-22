@@ -79,6 +79,12 @@ class Task:
     header: str
     body: str = ""
 
+    def __hash__(self):
+        return hash(self.task_id)
+
+    def __eq__(self, other):
+        return self.task_id == other.task_id
+
     def is_valid(self):
         return self.status in [TaskStatus.OPEN, TaskStatus.CLOSED]
 

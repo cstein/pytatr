@@ -57,6 +57,14 @@ class TasksFolderNotFoundError(Exception):
     pass
 
 
+class CyclicTaskDependencyFound(Exception):
+    pass
+
+
+class PriorityOutOfBoundsError(Exception):
+    pass
+
+
 def require_task_folder(args: Namespace) -> Path:
     if not args.task_folder.is_dir():
         raise TasksFolderNotFoundError(
@@ -175,41 +183,62 @@ def show_matching_ids(args: Namespace) -> None:
         raise NoTaskIDMatchError(f"query '{args.id:s}' found no matching tasks")
     else:
         if not args.output_json:
-            print("\n".join([s for s in task_ids]))
+            print("\n".join([s.to_string() for s in task_ids]))
         else:
-            print(json.dumps([{"id": s} for s in task_ids]))
+            print(json.dumps([{"id": s.to_string()} for s in task_ids]))
 
 
-def build_dependency_tree(task: Task, visited: tuple = (), indent: int = 0) -> bool:
-    def print_indent_task(task: Task, indent: int = 0):
-        padding = " " * indent
-        print(f"{padding:s}{task.task_id!s:s} ({task.status.name:s})")
-
-    def build_cyclic_map(task_id: TaskID, visited: tuple) -> str:
-        first = visited.index(task_id)
-        s = f"{visited[first]!s:s} -> "
-        items = visited[first+1:] + (task_id, )
-        s += " -> ".join(map(str, items))
-        return s
-
-    print_indent_task(task, indent)
-
-    found_cyclic = False
+def build_dependency_tree(task: Task, visited: tuple = ()) -> tuple[bool, dict[Task, dict]]:
+    """Build a dependency tree
+    """
+    tree = {}
     depends = build_task_dependencies(task)
+    cyclic_dependency = False
     for depend_task in depends:
         if depend_task.task_id in visited:
-            print(f"[ERROR]: cycle {build_cyclic_map(depend_task.task_id, visited):s}", file=sys.stderr)
-            depend_task.status = TaskStatus.CYCLIC
-            found_cyclic = True
-
-        next_set = visited + (depend_task.task_id,)
+            tree[depend_task] = None
+            return True, tree
 
         if depend_task.is_valid():
-            found_cyclic = build_dependency_tree(depend_task, next_set, indent + 2)
-        else:
-            print_indent_task(depend_task, indent + 2)
+            next_set = visited + (depend_task.task_id,)
+            cyclic_dependency, tree[depend_task] = build_dependency_tree(depend_task, next_set)
+    return cyclic_dependency, tree
 
-    return found_cyclic
+
+def find_circular_dependency(tree: dict[Task, dict | None]) -> list[Task]:
+    def depth_first_search(node: dict, path: list) -> list:
+        for task, subtree in node.items():
+            if task in path:
+                cycle_start = path.index(task)
+                return path[cycle_start:] + [task]
+
+            if subtree is None:
+                continue
+
+            path.append(task)
+            result = depth_first_search(subtree, path)
+            path.pop()
+
+            if result is not None:
+                return result
+
+        return None
+
+    result = depth_first_search(tree, [])
+    return result if result is not None else []
+
+
+def print_dependency_tree(tree: dict[Task, dict | None], indent: int = 0):
+    if tree is None:
+        return
+
+    nodes = tree.keys()
+    for task in nodes:
+        label = task.status.name
+        if tree[task] is None:
+            label = "CYCLIC"
+        print(f"{" " * indent}{task.task_id!s} ({label})")
+        print_dependency_tree(tree[task], indent + 2)
 
 
 def update_task_from_command_line(args: Namespace) -> bool:
@@ -221,14 +250,15 @@ def update_task_from_command_line(args: Namespace) -> bool:
     def resolve(value):
         return resolve_unique_task_id(task_folder, value)
 
-    def clean(existing: list, potential: list, clean_function: Callable[[str], str]):
+    def clean(existing: list, potential: list[str], clean_function: Callable[[str], str]):
         """Using sets to clean up existing values with potential values
            using a clean_function to potentially clean values before comparison"""
-        if not potential:
+        fixed_potential = [value for value in potential if len(value) > 0]
+        if not fixed_potential:
             return set({})
-        append  = set([clean_function(value[1:]) for value in potential if value[0] == "+"])
-        remove  = set([clean_function(value[1:]) for value in potential if value[0] == "-"])
-        replace = set([clean_function(value)     for value in potential if value[0] not in ["+", "-"]])
+        append  = set([clean_function(value[1:]) for value in fixed_potential if value[0] == "+"])
+        remove  = set([clean_function(value[1:]) for value in fixed_potential if value[0] == "-"])
+        replace = set([clean_function(value)     for value in fixed_potential if value[0] not in ["+", "-"]])
         new = (set(existing) | append) - remove
         if replace:
             new = (replace | append) - remove
@@ -243,7 +273,7 @@ def update_task_from_command_line(args: Namespace) -> bool:
 
     if hasattr(args, "priority"):
         if args.priority > 100 or args.priority < 1:
-            raise ValueError(f"priority {args.priority:d} outside 1-100 (1 = least, 100 = most important)")
+            raise PriorityOutOfBoundsError(f"priority {args.priority:d} outside 1-100 (1 = least, 100 = most important)")
         task.priority = args.priority
 
     if hasattr(args, "tags"):
@@ -260,36 +290,31 @@ def update_task_from_command_line(args: Namespace) -> bool:
             print(f"[WARNING]: {task.task_id!s:s}: Task would depend recursively on itself. Ignored.", file=sys.stderr)
             new_depends.remove(task_id)
 
-        # we check for direct circular dependencies (A -> B and B -> A) because
-        # circular dependencies are an error. The logic of the code is:
-        #   we are task A and at this point we point to B in the new_depends set
-        #   now we must read B to make sure we do not point to A
-        #   A has B dependencies
-        # in practice, we could use the build_dependency_tree to check for a full
-        # trace of cyclic detection.
         task.depends = list(new_depends)
-        depend_tasks = build_task_dependencies(task)
-        for depend_task in depend_tasks:
-            if task_id in depend_task.depends:
-                print(f"[WARNING]: {task_id!s}: Found cyclic dependence {depend_task.task_id!s} -> {task_id!s}. Ignored.", file=sys.stderr)
-                task.depends.remove(depend_task.task_id)
+        found_cyclic_dependency, nodes = build_dependency_tree(task, (task_id,))
+        if found_cyclic_dependency:
+            circular_dependency_path = find_circular_dependency({task: nodes})
+            dependency_path = map(str, [task.task_id for task in circular_dependency_path])
+            raise CyclicTaskDependencyFound(f"cannot update {task_id!s} because it would create circular dependency: {" -> ".join(dependency_path)}")
 
     write_task_to_file(task)
 
     return True
 
 
-def show_dependency_tree(args: Namespace) -> bool:
+def show_dependency_tree(args: Namespace):
     task_folder = require_task_folder(args)
     task_id = resolve_unique_task_id(task_folder, args.id)
     task_file = task_folder / task_id / Path("TASK.md")
-    success, task = read_task_from_file(task_file, task_id)
+    _, task = read_task_from_file(task_file, task_id)
 
-    found_cyclic_dependency = False
-    if success:
-        found_cyclic_dependency = build_dependency_tree(task, (task.task_id,), 0)
-
-    return found_cyclic_dependency
+    found_cyclic_dependency, nodes = build_dependency_tree(task, (task_id,))
+    tree = {task: nodes}
+    print_dependency_tree(tree)
+    if found_cyclic_dependency:
+        circular_dependency_path = find_circular_dependency(tree)
+        dependency_path = map(str, [task.task_id for task in circular_dependency_path])
+        raise CyclicTaskDependencyFound(f"{" -> ".join(dependency_path)}")
 
 
 def parse_args() -> Namespace:
@@ -304,7 +329,7 @@ def parse_args() -> Namespace:
         # tags can have + or - in them, so strip those values first
         corrected_tags = []
         for tag in args.tags:
-            if tag[0] in ["+", "-"]:
+            if tag and tag[0] in ["+", "-"]:
                 corrected_tags.append(tag[1:])
             else:
                 corrected_tags.append(tag)
@@ -338,9 +363,7 @@ def main(args: Namespace) -> int:
             case "id":
                 show_matching_ids(args)
             case "depends":
-                found_cyclic = show_dependency_tree(args)
-                if found_cyclic:
-                    return ERROR_TASK_CYCLIC_DEPENDENCY
+                show_dependency_tree(args)
             case "set":
                 success = update_task_from_command_line(args)
             case _:
@@ -383,9 +406,13 @@ def main(args: Namespace) -> int:
         print(f"[ERROR]: {e}", file=sys.stderr)
         return ERROR_FILE_NOT_FOUND
 
-    except ValueError as e:
+    except PriorityOutOfBoundsError as e:
         print(f"[ERROR]: {e}", file=sys.stderr)
         return ERROR_TASK_PRIORITY_OUT_OF_BOUNDS
+
+    except CyclicTaskDependencyFound as e:
+        print(f"[ERROR]: {e}", file=sys.stderr)
+        return ERROR_TASK_CYCLIC_DEPENDENCY
 
     return ERROR_OK
 
