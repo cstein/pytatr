@@ -64,6 +64,9 @@ def resolve_task_ids(task_folder: Path, unresolved_id: str) -> set[TaskID]:
     """Resolves task ids based on a (potentially) unresolved id"""
     found_ids = []
     for child in task_folder.iterdir():
+        if not unresolved_id:
+            continue
+
         # full match first
         if child.match(unresolved_id):
             found_ids.append(TaskID.from_string(child.stem))
