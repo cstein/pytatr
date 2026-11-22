@@ -73,6 +73,16 @@ def require_task_folder(args: Namespace) -> Path:
     return args.task_folder
 
 
+def validate_dependencies(task: Task, verbose: bool = False):
+    found_cyclic_dependency, nodes = build_dependency_tree(task, (task.task_id,))
+    if verbose:
+        print_dependency_tree({task: nodes})
+    if found_cyclic_dependency:
+        circular_dependency_path = find_circular_dependency({task: nodes})
+        dependency_path = map(str, [task.task_id for task in circular_dependency_path])
+        raise CyclicTaskDependencyFound(f"{task.task_id!s}: cannot update task because it would create circular dependency: {" -> ".join(dependency_path)}")
+
+
 def read_body_content_from_file(filename: Path | None) -> str:
     if filename is None:
         return ""
@@ -118,6 +128,7 @@ def create_new_task_with_content(args: Namespace) -> None:
         header    = args.title,
         body      = file_content,
     )
+    validate_dependencies(task)
     write_task_to_file(task)
 
     print(f"{task_id!s:s}", file=sys.stdout)
@@ -237,11 +248,7 @@ def update_task_from_command_line(args: Namespace) -> bool:
             new_depends.remove(task_id)
 
         task.depends = list(new_depends)
-        found_cyclic_dependency, nodes = build_dependency_tree(task, (task_id,))
-        if found_cyclic_dependency:
-            circular_dependency_path = find_circular_dependency({task: nodes})
-            dependency_path = map(str, [task.task_id for task in circular_dependency_path])
-            raise CyclicTaskDependencyFound(f"{task_id!s}: cannot update task because it would create circular dependency: {" -> ".join(dependency_path)}")
+        validate_dependencies(task)
 
     write_task_to_file(task)
 
@@ -254,13 +261,7 @@ def show_dependency_tree(args: Namespace):
     task_file = task_folder / task_id / Path("TASK.md")
     _, task = read_task_from_file(task_file, task_id)
 
-    found_cyclic_dependency, nodes = build_dependency_tree(task, (task_id,))
-    tree = {task: nodes}
-    print_dependency_tree(tree)
-    if found_cyclic_dependency:
-        circular_dependency_path = find_circular_dependency(tree)
-        dependency_path = map(str, [task.task_id for task in circular_dependency_path])
-        raise CyclicTaskDependencyFound(f"{task_id!s}: found cyclic dependency {" -> ".join(dependency_path)}")
+    nodes = validate_dependencies(task, True)
 
 
 def parse_args() -> Namespace:
