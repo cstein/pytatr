@@ -16,14 +16,17 @@ from pytatr.query import (
     query_matches_task,
 )
 from pytatr.task import (
+    CyclicTaskDependencyFound,
     EmptyTagsError,
     Task,
     TaskStatus,
-    build_task_dependencies,
+    build_dependency_tree,
+    find_circular_dependency,
     format_task_as_json,
     format_task_as_multiline,
     format_task_as_single_line,
     format_tasks_as_json,
+    print_dependency_tree,
     read_task_from_file,
     write_task_to_file,
 )
@@ -54,10 +57,6 @@ ERROR_FILE_NOT_FOUND = 10
 
 
 class TasksFolderNotFoundError(Exception):
-    pass
-
-
-class CyclicTaskDependencyFound(Exception):
     pass
 
 
@@ -188,59 +187,6 @@ def show_matching_ids(args: Namespace) -> None:
             print(json.dumps([{"id": s.to_string()} for s in task_ids]))
 
 
-def build_dependency_tree(task: Task, visited: tuple = ()) -> tuple[bool, dict[Task, dict]]:
-    """Build a dependency tree
-    """
-    tree = {}
-    depends = build_task_dependencies(task)
-    cyclic_dependency = False
-    for depend_task in depends:
-        if depend_task.task_id in visited:
-            tree[depend_task] = None
-            return True, tree
-
-        if depend_task.is_valid():
-            next_set = visited + (depend_task.task_id,)
-            cyclic_dependency, tree[depend_task] = build_dependency_tree(depend_task, next_set)
-    return cyclic_dependency, tree
-
-
-def find_circular_dependency(tree: dict[Task, dict | None]) -> list[Task]:
-    def depth_first_search(node: dict, path: list) -> list:
-        for task, subtree in node.items():
-            if task in path:
-                cycle_start = path.index(task)
-                return path[cycle_start:] + [task]
-
-            if subtree is None:
-                continue
-
-            path.append(task)
-            result = depth_first_search(subtree, path)
-            path.pop()
-
-            if result is not None:
-                return result
-
-        return None
-
-    result = depth_first_search(tree, [])
-    return result if result is not None else []
-
-
-def print_dependency_tree(tree: dict[Task, dict | None], indent: int = 0):
-    if tree is None:
-        return
-
-    nodes = tree.keys()
-    for task in nodes:
-        label = task.status.name
-        if tree[task] is None:
-            label = "CYCLIC"
-        print(f"{" " * indent}{task.task_id!s} ({label})")
-        print_dependency_tree(tree[task], indent + 2)
-
-
 def update_task_from_command_line(args: Namespace) -> bool:
     task_folder = require_task_folder(args)
 
@@ -295,7 +241,7 @@ def update_task_from_command_line(args: Namespace) -> bool:
         if found_cyclic_dependency:
             circular_dependency_path = find_circular_dependency({task: nodes})
             dependency_path = map(str, [task.task_id for task in circular_dependency_path])
-            raise CyclicTaskDependencyFound(f"cannot update {task_id!s} because it would create circular dependency: {" -> ".join(dependency_path)}")
+            raise CyclicTaskDependencyFound(f"{task_id!s}: cannot update task because it would create circular dependency: {" -> ".join(dependency_path)}")
 
     write_task_to_file(task)
 
@@ -314,7 +260,7 @@ def show_dependency_tree(args: Namespace):
     if found_cyclic_dependency:
         circular_dependency_path = find_circular_dependency(tree)
         dependency_path = map(str, [task.task_id for task in circular_dependency_path])
-        raise CyclicTaskDependencyFound(f"{" -> ".join(dependency_path)}")
+        raise CyclicTaskDependencyFound(f"{task_id!s}: found cylic dependecy {" -> ".join(dependency_path)}")
 
 
 def parse_args() -> Namespace:
@@ -354,7 +300,7 @@ def main(args: Namespace) -> int:
                 print_query_tasks(args)
             case "create":
                 if args.priority > 100 or args.priority < 1:
-                    raise ValueError(f"priority {args.priority:d} outside 1-100 (1 = least, 100 = most important)")
+                    raise PriorityOutOfBoundsError(f"priority {args.priority:d} outside 1-100 (1 = least, 100 = most important)")
                 create_new_task_with_content(args)
             case "show":
                 success = show_single_task(args)

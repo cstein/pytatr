@@ -66,6 +66,9 @@ class EmptyTagsError(Exception):
     pass
 
 
+class CyclicTaskDependencyFound(Exception):
+    pass
+
 @dataclass
 class Task:
     """Represents a task"""
@@ -305,6 +308,59 @@ def build_task_dependencies(task: Task) -> list[Task]:
                 )
             )
     return depends
+
+
+def build_dependency_tree(task: Task, visited: tuple = ()) -> tuple[bool, dict[Task, dict]]:
+    """Build a dependency tree
+    """
+    tree = {}
+    depends = build_task_dependencies(task)
+    cyclic_dependency = False
+    for depend_task in depends:
+        if depend_task.task_id in visited:
+            tree[depend_task] = None
+            return True, tree
+
+        if depend_task.is_valid():
+            next_set = visited + (depend_task.task_id,)
+            cyclic_dependency, tree[depend_task] = build_dependency_tree(depend_task, next_set)
+    return cyclic_dependency, tree
+
+
+def find_circular_dependency(tree: dict[Task, dict | None]) -> list[Task]:
+    def depth_first_search(node: dict, path: list) -> list:
+        for task, subtree in node.items():
+            if task in path:
+                cycle_start = path.index(task)
+                return path[cycle_start:] + [task]
+
+            if subtree is None:
+                continue
+
+            path.append(task)
+            result = depth_first_search(subtree, path)
+            path.pop()
+
+            if result is not None:
+                return result
+
+        return None
+
+    result = depth_first_search(tree, [])
+    return result if result is not None else []
+
+
+def print_dependency_tree(tree: dict[Task, dict | None], indent: int = 0):
+    if tree is None:
+        return
+
+    nodes = tree.keys()
+    for task in nodes:
+        label = task.status.name
+        if tree[task] is None:
+            label = "CYCLIC"
+        print(f"{" " * indent}{task.task_id!s} ({label})")
+        print_dependency_tree(tree[task], indent + 2)
 
 
 def format_task_as_single_line(task: Task) -> str:
