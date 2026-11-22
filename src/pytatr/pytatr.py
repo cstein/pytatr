@@ -260,7 +260,7 @@ def show_dependency_tree(args: Namespace):
     if found_cyclic_dependency:
         circular_dependency_path = find_circular_dependency(tree)
         dependency_path = map(str, [task.task_id for task in circular_dependency_path])
-        raise CyclicTaskDependencyFound(f"{task_id!s}: found cylic dependecy {" -> ".join(dependency_path)}")
+        raise CyclicTaskDependencyFound(f"{task_id!s}: found cyclic dependency {" -> ".join(dependency_path)}")
 
 
 def parse_args() -> Namespace:
