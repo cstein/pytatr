@@ -47,7 +47,7 @@ class TaskID:
             raise InvalidTaskIDDateValueError(e)
         return cls(first=first, last=last)
 
-    def to_string(self):
+    def to_string(self) -> str:
         return f"{self.first:s}-{self.last:s}"
 
     def __fspath__(self):
