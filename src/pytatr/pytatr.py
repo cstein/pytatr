@@ -109,7 +109,7 @@ def create_new_task_with_content(args: Namespace) -> None:
     blocked_ids: list[TaskID] = [resolve_unique_task_id(task_folder, i) for i in args.blocks]
     for blocked_id in blocked_ids:
         blocked_task_file = task_folder / blocked_id / Path("TASK.md");
-        success , blocked_task = read_task_from_file(blocked_task_file, blocked_id);
+        success , blocked_task = read_task_from_file(blocked_task_file);
         if success:
             blocked_task.depends.append(task_id)
             write_task_to_file(blocked_task)
@@ -145,7 +145,7 @@ def print_query_tasks(args: Namespace) -> None:
     tasks_to_print: list[Task] = []
     for child in task_folder.iterdir():
         task_file = child / Path("TASK.md")
-        successfully_loaded_task, task = read_task_from_file(task_file, str(child))
+        successfully_loaded_task, task = read_task_from_file(task_file)
         if successfully_loaded_task and query_matches_task(query, task):
             tasks_to_print.append(task)
 
@@ -174,7 +174,7 @@ def show_single_task(args: Namespace) -> bool:
     task_folder = require_task_folder(args)
     task_id = resolve_unique_task_id(task_folder, args.id)
     task_file = task_folder / task_id / Path("TASK.md")
-    success, task = read_task_from_file(task_file, task_id)
+    success, task = read_task_from_file(task_file)
 
     if success:
         if not args.output_json:
@@ -223,7 +223,7 @@ def update_task_from_command_line(args: Namespace) -> bool:
 
     task_id = resolve_unique_task_id(task_folder, args.id)
     task_file = task_folder / task_id / Path("TASK.md")
-    _ , task = read_task_from_file(task_file, task_id)
+    _ , task = read_task_from_file(task_file)
 
     if hasattr(args, "status"):
         task.status = TaskStatus[args.status.upper()]
@@ -259,7 +259,7 @@ def show_dependency_tree(args: Namespace):
     task_folder = require_task_folder(args)
     task_id = resolve_unique_task_id(task_folder, args.id)
     task_file = task_folder / task_id / Path("TASK.md")
-    _, task = read_task_from_file(task_file, task_id)
+    _, task = read_task_from_file(task_file)
 
     nodes = validate_dependencies(task, True)
 

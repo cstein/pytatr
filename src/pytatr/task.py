@@ -5,7 +5,7 @@ from enum import Enum
 from pathlib import Path
 from string import Template
 
-from pytatr.taskid import TaskID
+from pytatr.taskid import TaskID, InvalidTaskIDError
 
 """The TASK format is fixed to four mandatory fields
 as outlined below:
@@ -223,23 +223,27 @@ def parse_task_file(filename: Path) -> Task:
         )
 
 
-def read_task_from_file(task_file: Path, task_id: TaskID) -> tuple[bool, Task | None]:
+def read_task_from_file(task_file: Path) -> tuple[bool, Task | None]:
+    try:
+        task_id: TaskID = TaskID.from_string(task_file.parent.name)
+    except InvalidTaskIDError:
+        return False, None
     try:
         task = parse_task_file(task_file)
     except ExpectedTaskListItemNotFoundError as e:
-        print(f"[ERROR]: {task_id!s:s}: while parsing task fields the following error occured: {e}")
+        print(f"[ERROR]: {task_id!s}: while parsing task fields the following error occured: {e}")
         return False, None
     except TaskHeaderNotFoundError as e:
-        print(f"[ERROR]: {task_id!s:s}: while parsing the task file header the following error occured: {e}", file=sys.stderr)
+        print(f"[ERROR]: {task_id!s}: while parsing the task file header the following error occured: {e}", file=sys.stderr)
         return False, None
     except RequiredElementNotFoundError as e:
-        print(f"[ERROR]: {task_id!s:s}: required element '{e}' not found", file=sys.stderr)
+        print(f"[ERROR]: {task_id!s}: required element '{e}' not found", file=sys.stderr)
         return False, None
     except MarkdownConvertValueError as e:
-        print(f"[ERROR]: {task_id!s:s}: {e}", file=sys.stderr)
+        print(f"[ERROR]: {task_id!s}: {e}", file=sys.stderr)
         return False, None
     except FileNotFoundError:
-        print(f"[ERROR]: {task_id!s:s}: TASK.md file missing", file=sys.stderr)
+        print(f"[ERROR]: {task_id!s}: TASK.md file missing", file=sys.stderr)
         return False, None
     except NotADirectoryError:
         return False, None
