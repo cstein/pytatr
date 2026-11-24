@@ -69,6 +69,7 @@ class EmptyTagsError(Exception):
 class CyclicTaskDependencyFound(Exception):
     pass
 
+
 @dataclass
 class Task:
     """Represents a task"""
@@ -117,8 +118,14 @@ class Task:
 
 
 def parse_task_file(filename: Path) -> Task:
+    def split_on_potential_newline(value: str) -> str:
+        output = value
+        if '\n' in value:
+            output, _ = value.split('\n')
+        return output
+
     def is_blank(value: str) -> bool:
-        line, _ = value.split("\n")
+        line = split_on_potential_newline(value)
         return len(line) == 0
 
     def expect_blank_line(value: str) -> None:
@@ -133,7 +140,7 @@ def parse_task_file(filename: Path) -> Task:
         return value[index:]
 
     def parse_list_items(value: str) -> tuple[str, str]:
-        line, _ = value.split("\n")
+        line = split_on_potential_newline(value)
         if not "-" in line:
             raise ExpectedTaskListItemNotFoundError(f"Expected list item (-) but found '{line:s}'")
 
@@ -165,7 +172,7 @@ def parse_task_file(filename: Path) -> Task:
         elif "##" in line:
             raise TaskHeaderNotFoundError("header is not top level. # Task title required.")
         else:
-            header, _ = line.split("\n")
+            header = split_on_potential_newline(line)
             return trim_whitespace_dash_and_hash(header)
 
     required_keys = ["STATUS", "PRIORITY", "TAGS", "DEPENDS"]
@@ -209,7 +216,7 @@ def parse_task_file(filename: Path) -> Task:
         check_required_field_consistency(out_data, "TAGS",    task_id)
         check_required_field_consistency(out_data, "DEPENDS", task_id)
         if not out_data.get("TAGS", []):
-            print(f"[WARNING]: {task_id!s:s}: field TAGS is empty", file=sys.stderr)
+            raise EmptyTagsError(f"{task_id!s}: field TAGS is empty")
 
         return Task(
             task_file=filename,
