@@ -175,6 +175,13 @@ def _add_show_parser(subparsers) -> None:
         help="id of the task. can be fuzzy",
     )
     p.add_argument(
+        "--body",
+        dest="output_body",
+        action="store_true",
+        default=False,
+        help="output ticket body also."
+    )
+    p.add_argument(
         "--json",
         dest="output_json",
         action="store_true",

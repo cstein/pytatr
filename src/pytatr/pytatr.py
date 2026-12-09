@@ -178,7 +178,7 @@ def show_single_task(args: Namespace) -> bool:
 
     if success:
         if not args.output_json:
-            print(format_task_as_multiline(task))
+            print(format_task_as_multiline(task, args.output_body))
         else:
             print(format_task_as_json(task))
 

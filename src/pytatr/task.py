@@ -378,7 +378,7 @@ def format_task_as_single_line(task: Task) -> str:
     return f"{task.task_file!s:s} {task.status.name:>6s} [PRIORITY: {task.priority:>3d}] [{','.join(task.tags)}] {task.header:s}"
 
 
-def format_task_as_multiline(task: Task) -> str:
+def format_task_as_multiline(task: Task, output_body: bool) -> str:
     task_folder: Path = task.task_file.parent.parent
     format_str = "{0:<12s}{1:s}\n"
     s = format_str.format("id:", task.task_id.to_string())
@@ -396,6 +396,9 @@ def format_task_as_multiline(task: Task) -> str:
     files = ", ".join([child.name for child in (task_folder / task.task_id).iterdir()])
     s += format_str.format("files:", files)
     s += format_str.format("path:", str(task.task_file))
+    if output_body:
+        s += "\n"
+        s += task.body
     return s
 
 
