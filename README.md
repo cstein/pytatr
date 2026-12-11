@@ -99,6 +99,9 @@ $ tatr set tags -- -wontfix 20261116-673496
 - `tatr depends <TASK ID>` which allows you to show a dependency graph for a specific task id. Supports fuzzy matching.
 - `tatr id <TASK ID>` which allows you to query for multiple ids matching the supplied task id. Supports fuzzy matching.
 
+
+Creating tasks requires that the `tatr` command is available (see [Installation](#installation)) and that the project has a `.tasks` folder.
+
 ## Configuration
 A `config.toml` file can be placed in the tasks folder (typically `.tasks`).
 Currently, it supports a restriction on tags that are allowed be used in a project.
@@ -162,3 +165,25 @@ The search language in pytatr supports two binary operators
 
 > [!IMPORTANT]
 > Be aware that in pytatr you cannot chain long expressions of binary operators.
+
+## Neovim
+This repository is also a Neovim plugin (tested with Neovim 0.12) for working with tasks directly from source code.
+It highlights `TICKET(<TASK ID>)` references to existing tasks, and lets you:
+- open the `TASK.md` of a reference in a popup. Edit it and use `:wq` to save and close. `q` or `<Esc>` closes it if there are no unsaved changes.
+- create a task from a comment. `# TICKET work on this` creates a task titled `work on this` and changes the comment to `# TICKET(<TASK ID>): work on this`.
+
+With [lazy.nvim](https://github.com/folke/lazy.nvim), save the following as `~/.config/nvim/lua/plugins/tatr.lua`.
+The plugin does not set any keys itself, so change the ones below to your liking:
+
+```lua
+return {
+  "cstein/pytatr",
+  lazy = false,
+  keys = {
+    { "K", function() require("tatr").hover() end, mode = "n", desc = "Show ticket (or hover)" },
+    { "K", function() require("tatr").hover_selection() end, mode = "x", desc = "Show ticket from selection" },
+    { "tc", function() require("tatr").create() end, mode = "n", desc = "Create ticket from TICKET <title>" },
+    { "<LeftRelease>", function() require("tatr").click() end, mode = "n", desc = "Show ticket on click" },
+  },
+}
+```
