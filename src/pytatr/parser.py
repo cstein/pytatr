@@ -124,6 +124,7 @@ def _add_list_parser(subparsers) -> None:
         action="store_true",
         help="reverse listing.",
     )
+    # TICKET(20261220-139281): Priority should be the default sorting mechanism
     p.add_argument(
         "-p",
         dest="sort_priority",

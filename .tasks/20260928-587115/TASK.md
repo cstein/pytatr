@@ -1,4 +1,4 @@
-# functionality to serve the git repo with a static jekyll site that parses all tasks
+# functionality to serve the tatr repo with a static jekyll site that parses all tasks
 
  - STATUS: OPEN
  - PRIORITY: 10
