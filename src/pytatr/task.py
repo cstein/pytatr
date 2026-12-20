@@ -90,7 +90,11 @@ class Task:
         return self.task_id == other.task_id
 
     def is_valid(self):
-        return self.status in [TaskStatus.OPEN, TaskStatus.CLOSED]
+        if self.status not in [TaskStatus.OPEN, TaskStatus.CLOSED]:
+            return False
+        if priority < 1 or priority > 100:
+            return False
+        return True
 
     def to_dict(self) -> dict[str, str | int | list | dict]:
         task_folder: Path = self.task_file.parent.parent
