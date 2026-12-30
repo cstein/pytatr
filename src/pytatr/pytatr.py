@@ -1,4 +1,4 @@
-"""Python implementation of the TAsk TRacker (tatr)"""
+"""Python implementation of the TAsk TRacker (tatr)."""
 
 import json
 import sys
@@ -84,6 +84,7 @@ def validate_dependencies(task: Task, verbose: bool = False):
 
 
 def read_body_content_from_file(filename: Path | None) -> str:
+    """Read ticket body from external file."""
     if filename is None:
         return ""
     with filename.open() as f:
@@ -91,7 +92,7 @@ def read_body_content_from_file(filename: Path | None) -> str:
 
 
 def create_new_task_with_content(args: Namespace) -> None:
-    """Create a folder named from task id with empty contents"""
+    """Create a folder named from task id with empty contents."""
     task_folder = require_task_folder(args)
 
     task_id = TaskID.generate() # create_task_id(args)
@@ -108,8 +109,8 @@ def create_new_task_with_content(args: Namespace) -> None:
     # dencies of *OTHER* tasks to be dependent on *THIS* task id
     blocked_ids: list[TaskID] = [resolve_unique_task_id(task_folder, i) for i in args.blocks]
     for blocked_id in blocked_ids:
-        blocked_task_file = task_folder / blocked_id / Path("TASK.md");
-        success , blocked_task = read_task_from_file(blocked_task_file);
+        blocked_task_file = task_folder / blocked_id / Path("TASK.md")
+        success , blocked_task = read_task_from_file(blocked_task_file)
         if success:
             blocked_task.depends.append(task_id)
             write_task_to_file(blocked_task)
@@ -170,7 +171,7 @@ def print_query_tasks(args: Namespace) -> None:
 
 
 def show_single_task(args: Namespace) -> bool:
-    """multiline information for a single task"""
+    """Show multiline information for a single task."""
     task_folder = require_task_folder(args)
     task_id = resolve_unique_task_id(task_folder, args.id)
     task_file = task_folder / task_id / Path("TASK.md")
@@ -199,6 +200,7 @@ def show_matching_ids(args: Namespace) -> None:
 
 
 def update_task_from_command_line(args: Namespace) -> bool:
+    """Update task from command line arguments."""
     task_folder = require_task_folder(args)
 
     def identity(value):
@@ -208,8 +210,10 @@ def update_task_from_command_line(args: Namespace) -> bool:
         return resolve_unique_task_id(task_folder, value)
 
     def clean(existing: list, potential: list[str], clean_function: Callable[[str], str]):
-        """Using sets to clean up existing values with potential values
-           using a clean_function to potentially clean values before comparison"""
+        """Use sets to clean up existing values with potential values.
+
+        Uses a clean_function on input to potentially clean values before comparison
+        """
         fixed_potential = [value for value in potential if len(value) > 0]
         if not fixed_potential:
             return set({})
