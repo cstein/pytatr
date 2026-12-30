@@ -92,7 +92,7 @@ class Task:
     def is_valid(self):
         if self.status not in [TaskStatus.OPEN, TaskStatus.CLOSED]:
             return False
-        if priority < 1 or priority > 100:
+        if self.priority < 1 or self.priority > 100:
             return False
         return True
 
