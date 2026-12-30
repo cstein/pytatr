@@ -23,5 +23,14 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 
+[tool.ruff.lint]
+select = [
+    "D101", # missing docstring in class
+    "D103", # missing docstring in function
+    "E501", # lines too long
+]
+
 [tool.ruff.lint.per-file-ignores]
-"pytatr.py" = ["C403"]
+"pytatr.py" = [
+    "C403", # set comprehension instead of list comprehension
+]
