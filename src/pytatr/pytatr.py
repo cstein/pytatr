@@ -261,7 +261,7 @@ def show_dependency_tree(args: Namespace):
     task_file = task_folder / task_id / Path("TASK.md")
     _, task = read_task_from_file(task_file)
 
-    nodes = validate_dependencies(task, True)
+    validate_dependencies(task, True)
 
 
 def parse_args() -> Namespace:
