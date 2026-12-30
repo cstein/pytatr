@@ -24,7 +24,7 @@ where = ["src"]
 testpaths = ["tests"]
 
 [tool.ruff.lint]
-select = [
+ignore = [
     "D101", # missing docstring in class
     "D103", # missing docstring in function
     "E501", # lines too long

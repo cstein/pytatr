@@ -5,7 +5,7 @@ from enum import Enum
 from pathlib import Path
 from string import Template
 
-from pytatr.taskid import TaskID, InvalidTaskIDError
+from pytatr.taskid import InvalidTaskIDError, TaskID
 
 """The TASK format is fixed to four mandatory fields
 as outlined below:
